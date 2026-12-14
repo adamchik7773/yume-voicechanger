@@ -1,0 +1,13 @@
+/target
+/.venv
+/hubert
+__pycache__/
+*.pth
+*.index
+*.log
+*.zip
+/node_modules
+/dist
+/.downloads
+/*.exe
+/.ruff_cache
