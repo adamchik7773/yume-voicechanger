@@ -264,7 +264,12 @@ def live(p):
 if __name__ == "__main__":
     try:
         import sounddevice as sd
+    except (ImportError, OSError):
+        traceback.print_exc()
+        emit(error="setup")
+        sys.exit(1)
 
+    try:
         p = json.loads(input())
         if p["op"] == "devices":
             emit(devices=devices())
@@ -274,6 +279,10 @@ if __name__ == "__main__":
             if p.get("model"):
                 import torch
             live(p)
+    except ImportError:
+        traceback.print_exc()
+        emit(error="setup")
+        sys.exit(1)
     except Exception as exc:
         traceback.print_exc()
         emit(error=(type(exc).__name__ + " · " + str(exc))[:300])

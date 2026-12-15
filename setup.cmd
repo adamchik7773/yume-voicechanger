@@ -1,23 +1,21 @@
 @echo off
 setlocal
-cd /d "%~dp0"
+cd /d "%~dp0" || exit /b 1
+if exist ".venv\Scripts\python.exe" goto setup
 where uv >nul 2>nul
 if errorlevel 1 (
   echo Install uv first: https://docs.astral.sh/uv/getting-started/installation/
-  pause
-  exit /b 1
+  goto failed
 )
-if not exist ".venv\Scripts\python.exe" (
-  uv venv --python 3.11 .venv
-  if errorlevel 1 goto failed
-)
-echo Preparing audio dependencies and verifying cached files...
-echo For a single transfer at a time, run setup.cmd --jobs 1.
-.venv\Scripts\python.exe setup_engine.py %*
+uv venv --python 3.11 .venv
 if errorlevel 1 goto failed
-echo Yume is ready.
+:setup
+echo Checking the audio engine next to this copy of Yume Beta...
+".venv\Scripts\python.exe" -E -s setup_engine.py %*
+if errorlevel 1 goto failed
+echo Yume Beta is ready.
 exit /b 0
 :failed
-echo Setup failed. Check the message above and run setup.cmd again.
-pause
+echo Setup failed. Keep this window open and check the error above.
+if not defined YUME_SETUP_NO_PAUSE pause
 exit /b 1

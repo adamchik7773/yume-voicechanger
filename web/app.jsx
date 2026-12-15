@@ -419,7 +419,7 @@ function App() {
             <Mark />
             <SantaHat />
           </span>
-          yume
+          yume <span className="beta-label">Beta</span>
         </div>
         <div className="row libtitle">
           <h2>

@@ -116,7 +116,7 @@ class Install(unittest.TestCase):
     def test_single_transfer(self, run):
         calls = []
         with (
-            patch.object(setup, "install_dependencies", side_effect=lambda *v: calls.append(v)),
+            patch.object(setup, "install_dependencies", side_effect=lambda *v: calls.append(v) or True),
             patch.object(setup, "download_hubert", side_effect=lambda *v: calls.append(v)),
         ):
             setup.main()

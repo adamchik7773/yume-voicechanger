@@ -54,17 +54,14 @@ pub fn spawn(
     tx: EventLoopProxy<Value>,
 ) -> io::Result<Worker> {
     let group = job()?;
-    let log = File::create(dir.join(if v["op"] == "devices" {
-        "devices.log"
-    } else {
-        "engine.log"
-    }))?;
+    let devices = v["op"] == "devices";
+    let log = File::create(dir.join(if devices { "devices.log" } else { "engine.log" }))?;
     let child = Command::new(root.join(".venv/Scripts/python.exe"))
         .current_dir(root)
         .creation_flags(0x08000004)
         .env("HF_HUB_OFFLINE", "1")
         .env("HF_HOME", dir.join("cache"))
-        .args(["-u", "-X", "utf8", "engine.py"])
+        .args(["-E", "-s", "-u", "-X", "utf8", "engine.py"])
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(log)
@@ -84,16 +81,25 @@ pub fn spawn(
     let output = worker.child.stdout.take().unwrap();
     writeln!(input, "{v}")?;
     std::thread::spawn(move || {
+        let mut replied = false;
         for line in BufReader::new(output).lines().map_while(Result::ok) {
-            if let Ok(data) = serde_json::from_str::<Value>(&line)
-                && tx
+            if let Ok(data) = serde_json::from_str::<Value>(&line) {
+                replied = true;
+                if tx
                     .send_event(json!({"op":"reply","id":id,"data":data}))
                     .is_err()
-            {
-                break;
+                {
+                    return;
+                }
             }
         }
-        let _ = tx.send_event(json!({"op":"reply","id":id,"data":{"ended":true}}));
+        let data = if devices && !replied {
+            // A broken virtual environment can exit before engine.py starts.
+            json!({"ended":true,"error":"setup"})
+        } else {
+            json!({"ended":true})
+        };
+        let _ = tx.send_event(json!({"op":"reply","id":id,"data":data}));
     });
     Ok(worker)
 }

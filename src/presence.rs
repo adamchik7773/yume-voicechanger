@@ -56,7 +56,7 @@ impl Session {
         };
         Some(
             Activity::new()
-                .details("Yume VoiceChanger")
+                .details("Yume Beta")
                 .state(state)
                 .timestamps(Timestamps::new().start(self.since)),
         )
@@ -172,7 +172,7 @@ mod tests {
             assert_eq!(
                 serde_json::to_value(s.activity()).unwrap(),
                 json!({
-                    "details":"Yume VoiceChanger", "state":label, "timestamps":{"start":42}
+                    "details":"Yume Beta", "state":label, "timestamps":{"start":42}
                 })
             );
         }

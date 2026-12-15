@@ -65,7 +65,7 @@ fn main() {
     let prefs = dir.join("library.json");
     let el = EventLoopBuilder::<Value>::with_user_event().build();
     let win = WindowBuilder::new()
-        .with_title("Yume VoiceChanger")
+        .with_title("Yume Beta")
         .with_decorations(false)
         .with_drag_and_drop(false)
         .with_window_icon(Icon::from_resource(1, None).ok())

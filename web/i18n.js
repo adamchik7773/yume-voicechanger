@@ -303,10 +303,10 @@ const rows = {
   semis: ["st", "пт", "st", "жт"],
   ms: ["ms", "мс", "ms", "мс"],
   setup: [
-    "Run setup.cmd in the Yume folder.",
-    "Запусти setup.cmd в папке Yume.",
-    "Ejecuta setup.cmd en la carpeta de Yume.",
-    "Yume қалтасындағы setup.cmd файлын іске қосыңыз.",
+    "Run setup.cmd beside this Yume.exe to repair its audio environment. Then refresh the device list.",
+    "Запусти setup.cmd рядом с этим Yume.exe, чтобы восстановить звуковые зависимости. Затем обнови список устройств.",
+    "Ejecuta setup.cmd junto a este Yume.exe para reparar las dependencias de audio. Luego actualiza la lista de dispositivos.",
+    "Дыбыс тәуелділіктерін қалпына келтіру үшін осы Yume.exe жанындағы setup.cmd файлын іске қос. Содан кейін құрылғылар тізімін жаңарт.",
   ],
   slow: [
     "Increase the block size",

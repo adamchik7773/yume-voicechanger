@@ -10,6 +10,7 @@ import subprocess
 import sys
 import time
 import urllib.request
+from importlib import metadata
 
 ROOT = pathlib.Path(__file__).resolve().parent
 CACHE = ROOT / ".downloads"
@@ -102,8 +103,58 @@ def download(url, out, digest, size, jobs=5):
     shutil.rmtree(parts)
 
 
-def install_dependencies(cpu, jobs):
-    if not cpu and shutil.which("nvidia-smi"):
+def installed_torch():
+    try:
+        return metadata.version("torch")
+    except metadata.PackageNotFoundError:
+        return None
+
+
+def requirements_pinned():
+    for line in (ROOT / "requirements.txt").read_text(encoding="utf-8").splitlines():
+        line = line.split("#", 1)[0].strip()
+        if not line:
+            continue
+        name, expected = line.split("==", 1)
+        try:
+            if metadata.version(name) != expected:
+                return False
+        except metadata.PackageNotFoundError:
+            return False
+    return True
+
+
+def audio_ready():
+    try:
+        import sounddevice as sd
+
+        # Import the native PortAudio backend, but do not open an audio stream.
+        sd.get_portaudio_version()
+        return True
+    except (ImportError, OSError):
+        return False
+
+
+def install_dependencies(cpu, jobs, cuda=False):
+    version = installed_torch()
+    compatible = (
+        version in ("2.6.0", "2.6.0+cpu") and not cuda
+        or version == "2.6.0+cu124" and not cpu
+    )
+    pinned = requirements_pinned()
+    audio_ok = pinned and audio_ready()
+    if compatible and audio_ok:
+        print(f"Using installed audio dependencies (PyTorch {version}).", flush=True)
+        return False
+
+    uv = shutil.which("uv")
+    if not uv:
+        raise SystemExit("Install uv, then rerun setup.cmd: "
+                         "https://docs.astral.sh/uv/getting-started/installation/")
+    if compatible:
+        # Preserve a working install when another package is missing.
+        torch = f"torch=={version}"
+    elif cuda or (not cpu and shutil.which("nvidia-smi")):
         wheel = CACHE / "torch-2.6.0+cu124-cp311-cp311-win_amd64.whl"
         download(
             CUDA,
@@ -114,18 +165,25 @@ def install_dependencies(cpu, jobs):
         )
         torch = str(wheel)
     else:
-        # PEP 440: ==2.6.0 alone also accepts the existing +cu124 build.
+        # PEP 440: ==2.6.0 alone can also accept an already installed CUDA build.
         torch = "torch==2.6.0,!=2.6.0+cu124" if cpu else "torch==2.6.0"
+    command = [uv, "pip", "install", "--python", sys.executable]
+    if pinned and not audio_ok:
+        # A missing/corrupt DLL can leave valid package metadata behind.
+        command += ["--reinstall-package", "sounddevice", "--reinstall-package", "cffi"]
+    subprocess.run(command + ["-r", str(ROOT / "requirements.txt"), torch], check=True)
+    # The current interpreter can have cached failed imports before the repair.
+    # The final import check uses a fresh instance of the same interpreter.
+    return True
+
+
+def verify_dependencies():
     subprocess.run(
         [
-            "uv",
-            "pip",
-            "install",
-            "--python",
-            sys.executable,
-            "-r",
-            str(ROOT / "requirements.txt"),
-            torch,
+            sys.executable, "-E", "-s", "-c",
+            "import sounddevice, numpy, scipy.signal, torch, parselmouth; "
+            "from transformers import HubertModel; "
+            "print('PyTorch', torch.__version__, '| CUDA available:', torch.cuda.is_available())",
         ],
         check=True,
     )
@@ -149,29 +207,27 @@ def download_hubert(jobs):
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("--cpu", action="store_true")
+    target = parser.add_mutually_exclusive_group()
+    target.add_argument("--cpu", action="store_true", help="Install the CPU build of PyTorch")
+    target.add_argument("--cuda", action="store_true", help="Install the pinned CUDA 12.4 build")
+    parser.add_argument("--verify", action="store_true", help="Also import the RVC dependencies")
     parser.add_argument("--jobs", type=int, choices=range(1, 9), default=5,
                         help="Parallel range requests per file (default 5)")
     args = parser.parse_args()
-    if sys.version_info[:2] != (3, 11):
-        raise SystemExit("Use Python 3.11 x64")
+    if sys.version_info[:2] != (3, 11) or sys.maxsize <= 2**32:
+        raise SystemExit("Yume needs a 64-bit Python 3.11 environment in its .venv folder.")
+    install = (args.cpu, args.jobs, True) if args.cuda else (args.cpu, args.jobs)
     # Overlap independent transfers with uv. Use a single transfer on slow links.
     if args.jobs == 1:
-        install_dependencies(args.cpu, 1)
+        changed = install_dependencies(*install)
         download_hubert(1)
     else:
         with concurrent.futures.ThreadPoolExecutor(1) as pool:
             hubert = pool.submit(download_hubert, min(3, args.jobs))
-            install_dependencies(args.cpu, args.jobs)
+            changed = install_dependencies(*install)
             hubert.result()
-    subprocess.run(
-        [
-            sys.executable,
-            "-c",
-            "import torch, sounddevice, parselmouth; from transformers import HubertModel; print(torch.__version__, 'CUDA',torch.cuda.is_available())",
-        ],
-        check=True,
-    )
+    if changed or args.verify:
+        verify_dependencies()
 
 
 if __name__ == "__main__":

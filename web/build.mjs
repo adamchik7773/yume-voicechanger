@@ -16,7 +16,7 @@ const asset = (ext) =>
 const html = `<!doctype html><html lang="en"><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; font-src data:">
-<title>Yume VoiceChanger</title><style>${asset(".css")}</style>
+<title>Yume Beta</title><style>${asset(".css")}</style>
 <body><div id="root"></div><script>${asset(".js").replaceAll("</script", "<\\/script")}</script></body></html>`;
 if (Buffer.byteLength(html) > 2_000_000) throw Error("WebView2 HTML limit");
 await mkdir("dist", { recursive: true });

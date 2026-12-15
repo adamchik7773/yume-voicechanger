@@ -1304,3 +1304,17 @@ header {
     min-height: 31px;
   }
 }
+
+.brand .beta-label {
+  align-self: center;
+  margin-left: 1px;
+  padding: 2px 5px;
+  border: 1px solid currentColor;
+  border-radius: 5px;
+  opacity: .72;
+  font-size: 10px;
+  font-weight: 650;
+  letter-spacing: .08em;
+  line-height: 1;
+  text-transform: uppercase;
+}

@@ -66,3 +66,28 @@ test("bad values fall back per control, not per profile", () => {
   assert.equal(item.bass, 7);
   assert.equal(presetName(item), undefined);
 });
+
+test("new installs are quiet without changing saved sound preferences", () => {
+  assert.equal(restore(null, 4).sound, false);
+  assert.equal(restore({}, 4).sound, false);
+  assert.equal(restore({ voices: [], sound: false }, 4).sound, false);
+  assert.equal(restore({ voices: [], sound: true }, 4).sound, true);
+});
+
+test("engine start and stop do not create an AudioContext", async () => {
+  const { tap } = await import("../web/sound.js");
+  let calls = 0;
+  globalThis.window = globalThis;
+  globalThis.AudioContext = class {
+    constructor() { calls++; }
+  };
+  try {
+    for (const live of [false, true]) {
+      tap({ classList: { contains: (c) => c === "switch" }, closest: () => live });
+    }
+    assert.equal(calls, 0);
+  } finally {
+    delete globalThis.AudioContext;
+    delete globalThis.window;
+  }
+});

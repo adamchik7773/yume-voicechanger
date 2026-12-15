@@ -1,4 +1,4 @@
-# Yume VoiceChanger
+# Yume Beta
 
 A Windows 11 voice changer for local RVC models. A Rust host embeds a React interface in WebView2. Inference runs in a separate Python 3.11 process with PyTorch. FAISS runs separately to avoid conflicting Windows OpenMP runtimes.
 
@@ -6,12 +6,14 @@ A Windows 11 voice changer for local RVC models. A Rust host embeds a React inte
 
 ## Install on Windows x64
 
-1. Download the Windows ZIP from [Releases](https://github.com/adamchik7773/yume-voicechanger/releases) and extract it to a writable folder.
+1. Extract the Windows ZIP to a writable folder. [Releases](https://github.com/adamchik7773/yume-voicechanger/releases) may contain older builds; build from source below for the current Beta if a matching ZIP is not listed.
 2. Install [uv](https://docs.astral.sh/uv/getting-started/installation/) and the [WebView2 runtime](https://developer.microsoft.com/microsoft-edge/webview2/) if missing. The Microsoft Visual C++ x64 runtime is required.
 3. Run **setup.cmd** once. It uses uv to prepare Python 3.11 and downloads the audio dependencies and [HuBERT](https://huggingface.co/lj1995/VoiceConversionWebUI/tree/main/hubert_base). With NVIDIA drivers detected, it downloads PyTorch 2.6.0 with CUDA 12.4 support (about 2.5 GB). Allow at least 12 GB free. Run setup again to resume interrupted downloads. For CPU-only installation, run `setup.cmd --cpu`. CPU inference can be too slow for conversation.
 4. Launch **Yume.exe**. Keep the executable, Python files and runtime folders together.
 
-Setup downloads HuBERT while uv prepares the engine. Large files use 16 MiB ranges on fresh installs. Setup also resumes older 4 MiB parts. It checks SHA-256 before replacing a file or reusing it. Keep the hidden .downloads folder if you want to reuse the CUDA wheel. The installer uses the existing uv package cache.
+Setup uses the Python in the .venv folder next to Yume.exe. Rerun setup.cmd **in that folder** if Yume reports missing audio dependencies, then refresh the device list. An interrupted setup can leave the Python launcher in place before sounddevice is installed.
+
+A repeat run checks the pinned package versions and PortAudio, verifies the HuBERT SHA-256, and skips uv and the PyTorch download when the environment is already ready. Use `setup.cmd --verify` to also check the RVC imports. Use `setup.cmd --cuda` to switch an existing CPU environment to the pinned CUDA 12.4 build. Setup downloads HuBERT while uv prepares a new or incomplete engine. Large files use 16 MiB ranges on fresh installs. Setup also resumes older 4 MiB parts. It checks SHA-256 before replacing a file or reusing it. Keep the hidden .downloads folder if you want to reuse the CUDA wheel. The installer uses the existing uv package cache.
 
 On a slow or unreliable connection, run `setup.cmd --jobs 1` to serialize Yume downloads. You can combine that option with `--cpu`. The default limit is five range requests per file, with at most three for concurrent HuBERT downloads. The setting does not control uv's internal concurrency.
 
@@ -24,7 +26,7 @@ Select a physical microphone. Use headphones for monitoring, or select **CABLE I
 - Moved a checkpoint? Open **Edit voice**, click the .pth row and locate the same model. **Save** preserves the profile and settings. **Cancel** discards your edits. If you also moved the index, reattach the matching file separately.
 - **Ctrl+F** focuses voice search. **Esc** clears it. **Ctrl+Enter** starts or stops audio when no dialog or input field has focus. These shortcuts work only in the Yume window.
 - Adjust pitch in semitones, volume, index blend and block size. Pitch applies only to F0 models. Speaker ID is 0. Higher blocks trade latency for more processing time. The running time display reports processing per block, not total latency.
-- Switch between English, Russian, Spanish and Kazakh. The speaker icon toggles button sounds. Click the cat for a small animation. Drag the logo or top title area to move the window.
+- Switch between English, Russian, Spanish and Kazakh. The speaker icon toggles optional button sounds. New installs are quiet, and starting or stopping the audio engine does not play a button sound. Saved sound preferences are kept. Click the cat for a small animation. Drag the logo or top title area to move the window.
 - Discord Rich Presence uses application ID `1582125861501403269`. Toggle it in the footer. The indicator is gray when disabled, amber while waiting and green when Discord acknowledges the update. Hover for the connection status. Yume retries failed connections after 3, 6, 12, 24 and then 30 seconds. The timer follows the current mode and survives reconnection. Only the app name, mode and timestamp appear in the activity. No model names, file paths, device names or audio are included. Discord must be running with activity sharing enabled.
 - Settings, avatar thumbnails and engine logs live in `%LOCALAPPDATA%\YumeVoiceChanger`. Audio is processed locally without recording files.
 
