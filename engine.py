@@ -3,6 +3,18 @@ import queue
 import sys
 import time
 import traceback
+from contextlib import ExitStack
+from pathlib import Path
+from threading import Event
+
+
+class EngineError(Exception):
+    pass
+
+
+def stage(name):
+    print(f"startup: {name}", file=sys.stderr, flush=True)
+    emit(stage=name)
 
 
 def emit(**event):
@@ -147,8 +159,13 @@ def live(p):
     for key in ("mic", "out"):
         device = available.get(p[key])
         if not device or not device[key] or device["name"] != p[key + "Name"]:
-            raise ValueError("Device changed. Refresh devices.")
-    vc = None if direct else Converter(p)
+            raise EngineError("deviceChanged")
+    try:
+        vc = None if direct else Converter(p)
+    except ImportError:
+        raise
+    except Exception as exc:
+        raise EngineError("modelFailed") from exc
     duration = p["block"] / 1000
     count = int(16000 * duration)
     mic, out = p["mic"], p["out"]
@@ -162,9 +179,20 @@ def live(p):
         raise ValueError("Device unavailable")
     history = np.zeros(count + 6400, np.float32)
     if vc is not None:
-        vc.convert(history)
+        try:
+            vc.convert(history)
+        except ImportError:
+            raise
+        except Exception as exc:
+            raise EngineError("modelFailed") from exc
     incoming, outgoing = queue.Queue(2), queue.Queue(2)
     pending = np.empty(0, np.float32)
+    played = Event()
+    # Original has no RVC overlap. Fade its first samples in from silence so
+    # starting at a non-zero point in the waveform does not click.
+    onset = np.linspace(0, 1, max(2, round(rates[1] * 0.008)), dtype=np.float32) if direct else None
+    onset_at = 0
+    ready = False
     last_update = 0
 
     def put(q, data):
@@ -179,48 +207,67 @@ def live(p):
         put(incoming, data.mean(axis=1))
 
     def play(data, frames, timing, status):
-        nonlocal pending
+        nonlocal pending, onset_at
         while len(pending) < frames:
             try:
                 pending = np.concatenate((pending, outgoing.get_nowait()))
             except queue.Empty:
                 break
         data.fill(0)
-        data[: min(frames, len(pending))] = pending[:frames, None]
-        pending = pending[frames:]
+        samples = min(frames, len(pending))
+        data[:samples] = pending[:samples, None]
+        if onset is not None and onset_at < len(onset):
+            count = min(samples, len(onset) - onset_at)
+            data[:count] *= onset[onset_at : onset_at + count, None]
+            onset_at += count
+        pending = pending[samples:]
+        if samples and not played.is_set():
+            played.set()
+
+    def confirm_playback():
+        nonlocal ready
+        if ready:
+            return
+        if not played.wait(timeout=3):
+            raise EngineError("noOutputFrames")
+        ready = True
+        print("startup: ready", file=sys.stderr, flush=True)
+        if direct:
+            emit(state="live")
+        else:
+            emit(state="live", device=vc.device, version=vc.version, f0=vc.f0)
 
     filters = AudioControls(p, *rates)
     ramp = overlap_ramp(rates[1], p["crossfade"])
     overlap = len(ramp)
     tail = np.zeros(overlap)
-    with (
-        sd.OutputStream(
-            device=out,
-            channels=channels[1],
-            samplerate=rates[1],
-            dtype="float32",
-            callback=play,
-        ) as speaker,
-        sd.InputStream(
-            device=mic,
-            samplerate=rates[0],
-            channels=channels[0],
-            dtype="float32",
-            blocksize=round(rates[0] * duration),
-            callback=capture,
-        ),
-    ):
-        if direct:
-            emit(state="live")
-        else:
-            emit(state="live", device=vc.device, version=vc.version, f0=vc.f0)
+    stage("audio")
+    with ExitStack() as streams:
+        try:
+            speaker = streams.enter_context(sd.OutputStream(
+                device=out, channels=channels[1], samplerate=rates[1],
+                dtype="float32", callback=play,
+            ))
+        except (sd.PortAudioError, ValueError) as exc:
+            raise EngineError("outputOpenFailed") from exc
+        try:
+            streams.enter_context(sd.InputStream(
+                device=mic, channels=channels[0], samplerate=rates[0],
+                dtype="float32", blocksize=round(rates[0] * duration), callback=capture,
+            ))
+        except (sd.PortAudioError, ValueError) as exc:
+            raise EngineError("inputOpenFailed") from exc
         while speaker.active:
-            raw = incoming.get(timeout=3)
+            try:
+                raw = incoming.get(timeout=3)
+            except queue.Empty as exc:
+                raise EngineError("noInputFrames") from exc
             start = time.perf_counter()
             raw = filters.capture(raw)
             if direct:
                 audio = resample_poly(raw, rates[1], rates[0])
                 put(outgoing, filters.playback(audio * (p["gain"] / 100)))
+                confirm_playback()
                 if start - last_update > 0.05:
                     emit(level=min(1, float(np.sqrt(np.mean(raw**2))) * 10))
                     last_update = start
@@ -255,6 +302,7 @@ def live(p):
             audio[:overlap] = tail * (1 - ramp) + audio[:overlap] * ramp
             tail = audio[-overlap:]
             put(outgoing, filters.playback(audio[:-overlap]))
+            confirm_playback()
             emit(
                 level=min(1, volume * 10),
                 ms=round((time.perf_counter() - start) * 1000),
@@ -263,27 +311,40 @@ def live(p):
 
 if __name__ == "__main__":
     try:
-        import sounddevice as sd
-    except (ImportError, OSError):
-        traceback.print_exc()
-        emit(error="setup")
-        sys.exit(1)
-
-    try:
         p = json.loads(input())
-        if p["op"] == "devices":
-            emit(devices=devices())
+        scanning = p["op"] == "devices"
+        if not scanning:
+            stage("engine")
+        try:
+            import sounddevice as sd
+        except (ImportError, OSError) as exc:
+            raise EngineError("setup") from exc
+
+        if scanning:
+            try:
+                emit(devices=devices())
+            except sd.PortAudioError as exc:
+                raise EngineError("deviceScanFailed") from exc
         else:
             import numpy as np
 
             if p.get("model"):
+                stage("model")
+                if not Path(p["model"]).is_file():
+                    raise EngineError("modelMissing")
+                if not all(Path("hubert", name).is_file() for name in ("config.json", "pytorch_model.bin")):
+                    raise EngineError("setup")
                 import torch
             live(p)
+    except EngineError as exc:
+        traceback.print_exc()
+        emit(error=str(exc))
+        sys.exit(1)
     except ImportError:
         traceback.print_exc()
         emit(error="setup")
         sys.exit(1)
-    except Exception as exc:
+    except Exception:
         traceback.print_exc()
-        emit(error=(type(exc).__name__ + " · " + str(exc))[:300])
+        emit(error="stopped")
         sys.exit(1)

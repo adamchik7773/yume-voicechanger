@@ -110,9 +110,11 @@ class Device:
         if self.fresh:
             self.fresh = False
             return True
+        return False
+
+    def drain(self):
         self.output = np.zeros((5760, 2), np.float32)
         self.callback(self.output, 5760, None, None)
-        return False
 
 
 class Devices:
@@ -142,6 +144,20 @@ class SyntheticConverter:
 class StreamTest(unittest.TestCase):
     def render(self, **options):
         fake = Devices()
+
+        class CallbackEvent:
+            accepted = False
+
+            def is_set(self):
+                return self.accepted
+
+            def set(self):
+                self.accepted = True
+
+            def wait(self, timeout):
+                fake.speaker.drain()
+                return self.accepted
+
         config = dict(mic=0, out=1, micName="mic", outName="out", gain=100, mix=0,
                       block=120, pitch=0)
         models = [dict(id=0, name="mic", mic=True), dict(id=1, name="out", out=True)]
@@ -149,18 +165,25 @@ class StreamTest(unittest.TestCase):
             patch.object(engine, "sd", fake, create=True),
             patch.object(engine, "np", np, create=True),
             patch.object(engine, "devices", return_value=models),
-            patch.object(engine, "emit"),
+            patch.object(engine, "emit") as events,
+            patch.object(engine, "Event", CallbackEvent),
             patch.object(engine, "Converter", return_value=SyntheticConverter()),
         ):
             engine.live({**config, **options})
         result = fake.speaker.output
+        self.assertEqual(events.call_args_list[0].kwargs, {"stage": "audio"})
+        self.assertEqual(events.call_args_list[1].kwargs["state"], "live")
         self.assertTrue(np.isfinite(result).all())
         np.testing.assert_allclose(result[:, 0], result[:, 1])
         return result[:, 0]
 
     def test_direct_path(self):
         x = self.render()
-        np.testing.assert_allclose(x, sine(250, seconds=0.12))
+        expected = sine(250, seconds=0.12)
+        n = round(48000 * 0.008)
+        expected[:n] *= np.linspace(0, 1, n)
+        np.testing.assert_allclose(x, expected, atol=1e-7)
+        np.testing.assert_allclose(x[n:], sine(250, seconds=0.12)[n:])
         self.assertAlmostEqual(delta_db(self.render(trim=3), x), 3, places=4)
         np.testing.assert_array_equal(self.render(gate=-20), 0)
 

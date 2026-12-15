@@ -106,7 +106,8 @@ class Install(unittest.TestCase):
     @patch.object(setup, "download")
     @patch.object(setup.shutil, "which", return_value="nvidia-smi")
     def test_cpu_avoids_cuda(self, which, download, run):
-        setup.install_dependencies(True, 5)
+        with patch.object(setup, "installed_torch", return_value=None):
+            setup.install_dependencies(True, 5)
         download.assert_not_called()
         self.assertEqual(run.call_args.args[0][-1], "torch==2.6.0,!=2.6.0+cu124")
 

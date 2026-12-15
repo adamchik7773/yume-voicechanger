@@ -91,3 +91,12 @@ test("engine start and stop do not create an AudioContext", async () => {
     delete globalThis.window;
   }
 });
+
+test("legacy button sounds are silent until enabled again", () => {
+  const legacy = restore({ voices: [], sound: true }, 4);
+  assert.equal(legacy.sound, true);
+  assert.equal(legacy.uiSound, false);
+  const enabled = restore({ ...legacy, uiSound: true }, 4);
+  assert.equal(enabled.uiSound, true);
+  assert.equal(restore(null, 4).uiSound, false);
+});

@@ -178,6 +178,7 @@ function App() {
     [query, setQuery] = useState(""),
     [onlyFav, fav] = useState(false);
   const [rpcStatus, setRpcStatus] = useState("waiting");
+  const [stage, setStage] = useState("engine");
   const search = useRef(null);
   const power = useRef(null);
   const avatarTicket = useRef(0);
@@ -301,6 +302,7 @@ function App() {
         image.src = d.value;
       }
       if (d.pick === "index") setDraft((old) => ({ ...old, index: d.value }));
+      if (d.stage) setStage(d.stage);
       if (d.state) {
         setState(d.state);
         setStats(d);
@@ -371,6 +373,7 @@ function App() {
     }
     const { avatar, name, ...settings } = v;
     setError("");
+    setStage("engine");
     setState("starting");
     post("start", {
       ...settings,
@@ -398,7 +401,7 @@ function App() {
     if (
       button &&
       !button.disabled &&
-      (p.sound || button.classList.contains("unmute"))
+      e.isTrusted && p.uiSound
     )
       tap(button);
   }
@@ -497,12 +500,12 @@ function App() {
             <Globe2 size={17} />
           </Menu>
           <button
-            className={p.sound ? "icon" : "icon unmute"}
+            className="icon"
             title={t("sounds")}
-            aria-pressed={p.sound}
-            onClick={() => patch({ sound: !p.sound })}
+            aria-pressed={p.uiSound}
+            onClick={() => patch({ uiSound: !p.uiSound })}
           >
-            {p.sound ? <Volume2 /> : <VolumeX />}
+            {p.uiSound ? <Volume2 /> : <VolumeX />}
           </button>
           <IconButton title={t("help")} onClick={() => setModal("help")}>
             <CircleHelp />
@@ -632,9 +635,11 @@ function App() {
           </div>
         </div>
         <footer>
-          <div className={"status " + state}>
+          <div className={"status " + state} role="status">
             <i />
-            {t(state)}
+            {state === "starting" ? t(({
+              engine: "engineStarting", model: "modelStarting", audio: "audioStarting",
+            })[stage] || "starting") : t(state)}
           </div>
           {stats.device && (
             <span className="chip">{stats.device.toUpperCase()}</span>

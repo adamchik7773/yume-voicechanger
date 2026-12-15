@@ -19,7 +19,8 @@ impl Drop for Worker {
     fn drop(&mut self) {
         drop(self.job.take());
         let _ = self.child.kill();
-        let _ = self.child.wait();
+        // Windows releases the process handle on drop; don't wait on a stuck driver
+        // on the UI thread. Closing the job also terminates descendant processes.
     }
 }
 
@@ -79,9 +80,12 @@ pub fn spawn(
     resume(worker.child.id())?;
     let mut input = worker.child.stdin.take().unwrap();
     let output = worker.child.stdout.take().unwrap();
-    writeln!(input, "{v}")?;
+    let request = v.to_string();
     std::thread::spawn(move || {
         let mut replied = false;
+        // A stalled launcher must not block the UI while the pipe is being written.
+        let _ = writeln!(input, "{request}");
+        drop(input);
         for line in BufReader::new(output).lines().map_while(Result::ok) {
             if let Ok(data) = serde_json::from_str::<Value>(&line) {
                 replied = true;

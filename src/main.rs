@@ -1,5 +1,6 @@
 #![windows_subsystem = "windows"]
 mod presence;
+mod startup;
 mod worker;
 
 use base64::{Engine, engine::general_purpose::STANDARD};
@@ -111,14 +112,25 @@ fn main() {
     });
     let mut child = None;
     let mut generation = 0u64;
+    let mut startup: Option<startup::Startup> = None;
     let mut closing = None;
     let process = move |e: Event<'_, Value>,
                         _: &tao::event_loop::EventLoopWindowTarget<Value>,
                         flow: &mut ControlFlow| {
-        *flow = closing.map_or(ControlFlow::Wait, ControlFlow::WaitUntil);
         let send = |data: Value| {
             let _ = web.evaluate_script(&format!("window.receive?.({data})"));
         };
+        if closing.is_none()
+            && let Some(error) = startup.as_ref().and_then(|s| s.error(Instant::now()))
+        {
+            generation += 1;
+            startup = None;
+            drop(child.take());
+            send(json!({"error":error}));
+        }
+        *flow = closing
+            .or_else(|| startup.as_ref().map(startup::Startup::deadline))
+            .map_or(ControlFlow::Wait, ControlFlow::WaitUntil);
         let op = match e {
             Event::WindowEvent {
                 event: WindowEvent::CloseRequested,
@@ -140,6 +152,7 @@ fn main() {
                 let _ = rpc.send(None);
                 drop(child.take());
                 *flow = ControlFlow::Exit;
+                return;
             }
             "minimize" => win.set_minimized(true),
             "maximize" => win.set_maximized(!win.is_maximized()),
@@ -188,28 +201,58 @@ fn main() {
             }
             "stop" => {
                 generation += 1;
+                startup = None;
                 drop(child.take());
                 send(json!({"state":"idle"}));
             }
-            "devices" | "start" => {
+            kind @ ("devices" | "start") => {
                 generation += 1;
+                startup = None;
                 drop(child.take());
                 match worker::spawn(&root, &dir, &op, generation, proxy.clone()) {
-                    Ok(c) => child = Some(c),
+                    Ok(c) => {
+                        child = Some(c);
+                        let model = op["model"].as_str().is_some_and(|s| !s.is_empty());
+                        startup = Some(startup::Startup::new(
+                            Instant::now(),
+                            kind == "devices",
+                            model,
+                        ));
+                    }
                     Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
                         send(json!({"error":"setup"}))
                     }
                     Err(e) => send(json!({"error":e.to_string()})),
                 }
             }
-            "reply" if op["id"] == generation => {
-                if op["data"]["ended"] == true {
+            "reply" if op["id"] == generation && child.is_some() => {
+                let data = &op["data"];
+                if let Some(stage) = data["stage"].as_str()
+                    && let Some(current) = &mut startup
+                {
+                    current.advance(stage, Instant::now());
+                }
+                if data["state"] == "live" {
+                    startup = None;
+                }
+                let ended = data["ended"] == true;
+                let failure = data["error"].is_string();
+                if ended || failure || data["devices"].is_array() {
+                    generation += 1;
+                    startup = None;
                     drop(child.take());
                 }
-                send(op["data"].clone());
+                if ended && !failure {
+                    send(json!({"error":"stopped"}));
+                } else {
+                    send(data.clone());
+                }
             }
             _ => {}
         }
+        *flow = closing
+            .or_else(|| startup.as_ref().map(startup::Startup::deadline))
+            .map_or(ControlFlow::Wait, ControlFlow::WaitUntil);
     };
     el.run(process);
 }

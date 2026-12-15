@@ -33,6 +33,7 @@ export const presetName = (voice) => Object.keys(presets).find((key) =>
 
 export const blank = {
   sound: false,
+  uiSound: false,
   rpc: true,
   lang: 1,
   voices: [],
@@ -77,7 +78,8 @@ export function restore(prefs, languageCount) {
   const lang = prefs.lang;
   return {
     ...blank,
-    sound: prefs.sound === undefined ? blank.sound : prefs.sound === true,
+    sound: prefs.sound === true, // Preserve the legacy value for older builds.
+    uiSound: prefs.uiSound === true,
     rpc: prefs.rpc === undefined ? blank.rpc : prefs.rpc === true,
     mic: typeof prefs.mic === "string" ? prefs.mic : undefined,
     out: typeof prefs.out === "string" ? prefs.out : undefined,
