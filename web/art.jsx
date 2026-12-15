@@ -196,3 +196,27 @@ export function Muse({ level = 0 }) {
     </svg>
   );
 }
+
+export function SantaHat() {
+  return (
+    <svg
+      className="santaHat"
+      viewBox="0 0 42 32"
+      aria-hidden="true"
+      stroke="#381e23"
+      strokeWidth="1.25"
+      strokeLinejoin="round"
+    >
+      <path
+        d="M6 17 Q6 3 19 3 C28 2 32 10 38 14 L13 24 Q13 14 16 11 Q10 12 6 17Z"
+        fill="#db3947"
+      />
+      <path d="M14 20 Q20 9 28 9 L16 12Z" stroke="none" fill="#aa2136" />
+      <path
+        d="M12 21 Q22 14 36 12 C40 12 42 18 38 20 Q25 22 16 28 C12 30 8 24 12 21Z"
+        fill="white"
+      />
+      <circle cx="6" cy="18" r="4.6" fill="white" />
+    </svg>
+  );
+}

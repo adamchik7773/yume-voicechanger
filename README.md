@@ -11,16 +11,32 @@ A Windows 11 voice changer for local RVC models. A Rust host embeds a React inte
 3. Run **setup.cmd** once. It uses uv to prepare Python 3.11 and downloads the audio dependencies and [HuBERT](https://huggingface.co/lj1995/VoiceConversionWebUI/tree/main/hubert_base). With NVIDIA drivers detected, it downloads PyTorch 2.6.0 with CUDA 12.4 support (about 2.5 GB). Allow at least 12 GB free. Run setup again to resume interrupted downloads. For CPU-only installation, run `setup.cmd --cpu`. CPU inference can be too slow for conversation.
 4. Launch **Yume.exe**. Keep the executable, Python files and runtime folders together.
 
+Setup downloads HuBERT while uv prepares the engine. Large files use 16 MiB ranges on fresh installs. Setup also resumes older 4 MiB parts. It checks SHA-256 before replacing a file or reusing it. Keep the hidden .downloads folder if you want to reuse the CUDA wheel. The installer uses the existing uv package cache.
+
+On a slow or unreliable connection, run `setup.cmd --jobs 1` to serialize Yume downloads. You can combine that option with `--cpu`. The default limit is five range requests per file, with at most three for concurrent HuBERT downloads. The setting does not control uv's internal concurrency.
+
 ## Getting sound
 
 Select a physical microphone. Use headphones for monitoring, or select **CABLE Input** as the output in Yume and **CABLE Output** as the microphone in Discord or a game. This requires an existing virtual audio cable such as [VB-CABLE](https://vb-audio.com/Cable/). Yume does not change Windows defaults or install drivers.
 
 - Try **Original** first to check the route. Stop before changing devices or processing controls.
 - Drag a trusted RVC v1 or v2 inference checkpoint (`.pth`) into the window, or use **Import voice**. Extract ZIPs first. Use the pencil to rename a voice, set a picture or attach the matching FAISS `.index`. Keep files in place. Removing a profile leaves the originals on disk. Imported checkpoints and indexes are local binary inputs, so use trusted sources only.
+- Moved a checkpoint? Open **Edit voice**, click the .pth row and locate the same model. **Save** preserves the profile and settings. **Cancel** discards your edits. If you also moved the index, reattach the matching file separately.
+- **Ctrl+F** focuses voice search. **Esc** clears it. **Ctrl+Enter** starts or stops audio when no dialog or input field has focus. These shortcuts work only in the Yume window.
 - Adjust pitch in semitones, volume, index blend and block size. Pitch applies only to F0 models. Speaker ID is 0. Higher blocks trade latency for more processing time. The running time display reports processing per block, not total latency.
 - Switch between English, Russian, Spanish and Kazakh. The speaker icon toggles button sounds. Click the cat for a small animation. Drag the logo or top title area to move the window.
-- Discord Rich Presence uses application ID `1582125861501403269`. Toggle it in the footer. When enabled, it sends the mode and session start time to the local Discord desktop client. No model names, file paths or audio are included. Discord must be running with activity sharing enabled.
+- Discord Rich Presence uses application ID `1582125861501403269`. Toggle it in the footer. The indicator is gray when disabled, amber while waiting and green when Discord acknowledges the update. Hover for the connection status. Yume retries failed connections after 3, 6, 12, 24 and then 30 seconds. The timer follows the current mode and survives reconnection. Only the app name, mode and timestamp appear in the activity. No model names, file paths, device names or audio are included. Discord must be running with activity sharing enabled.
 - Settings, avatar thumbnails and engine logs live in `%LOCALAPPDATA%\YumeVoiceChanger`. Audio is processed locally without recording files.
+
+## Sound controls
+
+Stop audio before changing settings. Each voice and **Original** remember their own values. Existing profiles start with the new filters off.
+
+The four presets change the noise gate, filtering, EQ and peak limit. They leave the microphone gain, output volume, routing and RVC settings alone. **Natural** bypasses these effects. Try **Speech** for calls, **Warm** for a fuller voice or **Bright** for clearer consonants. The reset arrow restores all sound controls for the selected voice.
+
+- Under **Audio devices**, set the input gain before conversion. The noise gate closes below the selected RMS threshold in dBFS. Move it all the way left to turn it off.
+- In **Processing**, low cut filters out microphone rumble. Bass and presence adjust the output near 180 Hz and 3 kHz. Gate release controls how quickly quiet passages fade. Peak limit clips samples at the selected dBFS ceiling. If you hear distortion, reduce the volume.
+- In **RVC**, the F0 floor and ceiling limit pitch detection before transposition. Smoothing sets the radius of a median filter in 10 ms steps. Crossfade blends adjacent output blocks over 5 to 40 ms. Only crossfade applies to models without F0.
 
 ## Build from source
 
@@ -34,7 +50,19 @@ cargo build --release --locked -j 4
 .\target\release\yume-voicechanger.exe
 ```
 
-Rebuild the web bundle before compiling Rust after UI changes. No Node server is used at runtime. To package a build, copy the executable as Yume.exe alongside engine.py, retrieval.py, setup_engine.py, setup.cmd, requirements.txt, rvc_python, licenses and this README. Do not copy personal model files, a preexisting virtual environment or Discord credentials.
+Rebuild the web bundle before compiling Rust after UI changes. No Node server is used at runtime. To package a build, copy the executable as Yume.exe alongside engine.py, audio_controls.py, retrieval.py, setup_engine.py, setup.cmd, requirements.txt, rvc_python, licenses and this README. Do not copy personal model files, a preexisting virtual environment or Discord credentials.
+
+## Offline checks
+
+Use Python 3.11 with NumPy, SciPy and praat-parselmouth from requirements.txt. Run these checks from the source directory with Node installed. The Rust tests use the same Windows toolchain as the build. Build the web bundle first.
+
+~~~powershell
+python -m unittest discover -s tests -v
+node --test tests/profiles.test.mjs
+cargo test --locked
+~~~
+
+The tests use synthetic downloads, audio signals, profiles and Discord messages. They do not open audio devices, load checkpoints or contact Discord. For a Windows GNU cross-build, keep the matching x64 WebView2Loader.dll beside Yume.exe.
 
 ## Credits
 

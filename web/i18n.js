@@ -1,5 +1,170 @@
 export const languages = ["English", "Русский", "Español", "Қазақша"];
 const rows = {
+  presets: ["Presets", "Пресеты", "Ajustes", "Үлгілер"],
+  custom: ["Custom", "Свой звук", "Manual", "Жеке"],
+  natural: ["Natural", "Без эффектов", "Natural", "Табиғи"],
+  speech: ["Speech", "Речь", "Voz", "Сөйлеу"],
+  warm: ["Warm", "Тепло", "Cálido", "Жылы"],
+  bright: ["Bright", "Яркость", "Brillo", "Жарқын"],
+  basic: ["Basic", "Основные", "Básicos", "Негізгі"],
+  effects: ["Processing", "Обработка", "Procesado", "Өңдеу"],
+  rvc: ["RVC", "RVC", "RVC", "RVC"],
+  trim: ["Input gain", "Усиление", "Ganancia", "Күшейту"],
+  gate: ["Noise gate", "Порог шума", "Umbral", "Шу шегі"],
+  release: ["Gate release", "Затухание", "Cierre", "Бәсеңдеу"],
+  lowCut: ["Low cut", "Срез низов", "Paso alto", "Төменгі шек"],
+  bass: ["Bass", "Низкие", "Graves", "Төмен жиілік"],
+  clarity: ["Presence", "Чёткость", "Presencia", "Айқындық"],
+  ceiling: ["Peak limit", "Предел пиков", "Pico máx.", "Шың шегі"],
+  f0Min: ["F0 floor", "Мин. F0", "F0 mín.", "Мин. F0"],
+  f0Max: ["F0 ceiling", "Макс. F0", "F0 máx.", "Макс. F0"],
+  smooth: ["Smoothing", "Сглаживание", "Suavizado", "Тегістеу"],
+  crossfade: ["Crossfade", "Переход", "Transición", "Өту"],
+  db: ["dB", "дБ", "dB", "дБ"],
+  hz: ["Hz", "Гц", "Hz", "Гц"],
+  off: ["Off", "Выкл.", "No", "Өшік"],
+  resetAll: [
+    "Reset all controls for this voice", "Сбросить все настройки этого голоса",
+    "Restablecer todos los controles de esta voz", "Осы дауыс баптауларын қалпына келтіру",
+  ],
+  naturalTip: [
+    "Bypass filters, tone and gate. Keep voice and volume.", "Убирает фильтры, эквалайзер и шумовой порог. Голос и громкость сохранятся.",
+    "Desactiva filtros, ecualizador y puerta sin cambiar voz ni volumen.", "Сүзгілер мен шу шегін өшіреді. Дауыс пен дыбыс деңгейі сақталады.",
+  ],
+  speechTip: [
+    "Reduce rumble and emphasize speech.", "Убирает низкий гул и подчёркивает речь.",
+    "Reduce el ruido grave y resalta la voz.", "Төмен шуды азайтып, сөзді айқындайды.",
+  ],
+  warmTip: [
+    "Boost low notes and soften consonants.", "Усиливает низкие частоты и смягчает согласные.",
+    "Refuerza graves y suaviza las consonantes.", "Төмен жиіліктерді күшейтіп, дауыссыз дыбыстарды жұмсартады.",
+  ],
+  brightTip: [
+    "Bring out consonants in a muffled voice.", "Делает согласные разборчивее, если голос звучит глухо.",
+    "Aclara las consonantes de una voz apagada.", "Көмескі дауыстың айтылуын айқындайды.",
+  ],
+  basicTip: [
+    "Use a shorter block for less delay. Increase it if audio stutters.",
+    "Чем меньше блок, тем короче задержка. Если звук прерывается, увеличь блок.",
+    "Un bloque corto reduce el retardo. Si hay cortes, auméntalo.",
+    "Шағын блок кідірісті азайтады. Дыбыс үзілсе, блокты үлкейт.",
+  ],
+  effectsTip: [
+    "The filters shape this voice. Hover over a control for details.",
+    "Наведи курсор на регулятор, чтобы узнать, как он меняет звук.",
+    "Pasa el cursor por cada control para ver cómo cambia el sonido.",
+    "Дыбыс қалай өзгеретінін білу үшін тінтуірді реттегішке апар.",
+  ],
+  rvcTip: [
+    "F0 is the detected pitch. Only crossfade applies to models without F0.",
+    "В моделях без F0 работает только «Переход». Он сглаживает стыки блоков RVC.",
+    "F0 indica el tono. Solo la transición afecta a modelos sin F0.",
+    "F0 тон жиілігін көрсетеді. F0 жоқ модельде тек өту жұмыс істейді.",
+  ],
+  trimTip: [
+    "Boost or reduce the microphone before the gate and conversion.", "Меняет уровень микрофона до шумового порога и преобразования.",
+    "Ajusta el micrófono antes de la puerta y la conversión.", "Шу шегі мен түрлендіруге дейін микрофон деңгейін өзгертеді.",
+  ],
+  gateTip: [
+    "Mute sounds below this input level in dBFS. Far left disables the gate.",
+    "Приглушает звуки тише порога в дБFS. Крайнее левое положение выключает порог.",
+    "Silencia el sonido bajo este umbral en dBFS. A la izquierda se desactiva.",
+    "Шектен төмен дыбысты басады (дБFS). Сол жақ шетте өшеді.",
+  ],
+  releaseTip: [
+    "How long the gate takes to close. Set a noise gate first.",
+    "Сколько времени звук затихает ниже порога. Сначала включи «Порог шума».",
+    "Tiempo de cierre de la puerta. Activa primero el umbral.",
+    "Дыбыстың бәсеңдеу уақыты. Алдымен шу шегін қос.",
+  ],
+  lowCutTip: [
+    "Cut microphone rumble below this frequency.", "Ослабляет гул микрофона ниже выбранной частоты.",
+    "Reduce el ruido por debajo de esta frecuencia.", "Осы жиіліктен төмен шуды бәсеңдетеді.",
+  ],
+  bassTip: [
+    "Adjust body around 180 Hz.", "Меняет насыщенность голоса в районе 180 Гц.",
+    "Ajusta el cuerpo de la voz a 180 Hz.", "180 Гц маңындағы дыбыс деңгейін өзгертеді.",
+  ],
+  clarityTip: [
+    "Adjust consonants around 3 kHz.", "Выделяет или смягчает согласные в районе 3 кГц.",
+    "Ajusta las consonantes a 3 kHz.", "3 кГц маңындағы дауыссыз дыбыстарды реттейді.",
+  ],
+  ceilingTip: [
+    "Hard output limit in dBFS. Reduce volume if peaks distort.",
+    "Обрезает пики выше уровня в дБFS. При искажениях снизь громкость.",
+    "Límite duro en dBFS. Si hay distorsión, baja el volumen.",
+    "дБFS бойынша шыңдарды шектейді. Дыбыс бұрмаланса, деңгейді азайт.",
+  ],
+  f0MinTip: [
+    "Lowest pitch the detector can follow, before transposition.", "Нижняя граница поиска тона до изменения высоты.",
+    "Tono mínimo detectado antes de transponer.", "Тонды өзгертпей тұрып анықталатын ең төмен жиілік.",
+  ],
+  f0MaxTip: [
+    "Highest pitch the detector can follow, before transposition.", "Верхняя граница поиска тона до изменения высоты.",
+    "Tono máximo detectado antes de transponer.", "Тонды өзгертпей тұрып анықталатын ең жоғары жиілік.",
+  ],
+  smoothTip: [
+    "Median filter radius. Higher values smooth brief pitch jumps.",
+    "Радиус медианного фильтра. Увеличь, чтобы сгладить короткие скачки тона.",
+    "Radio del filtro de mediana para suavizar saltos de tono.",
+    "Медианалық сүзгі радиусы. Үлкейтсең, тонның қысқа секірістері тегістеледі.",
+  ],
+  crossfadeTip: [
+    "Blend this much audio at each RVC block boundary.", "Длина плавного стыка двух соседних блоков RVC.",
+    "Duración de la mezcla entre bloques RVC.", "Көршілес RVC блоктарын араластыру ұзақтығы.",
+  ],
+  gainTip: [
+    "Adjust the output level.", "Меняет громкость на выходе.",
+    "Ajusta el volumen de salida.", "Шығыс дыбыс деңгейін реттейді.",
+  ],
+  pitchTip: [
+    "Transpose in semitones on F0 models.", "Меняет высоту в полутонах на моделях с F0.",
+    "Cambia el tono en semitonos en modelos con F0.", "F0 модельдерінде тонды жарты тонға өзгертеді.",
+  ],
+  mixTip: [
+    "Blend matching index features. Zero bypasses retrieval.", "Задаёт влияние файла .index. При нуле поиск отключён.",
+    "Peso del índice. Cero desactiva la búsqueda.", "Индекс әсерін реттейді. Нөл іздеуді өшіреді.",
+  ],
+  blockTip: [
+    "Time per audio block, not total latency.", "Длительность одного блока, не общая задержка.",
+    "Duración de un bloque, no el retardo total.", "Бір блок ұзақтығы. Бұл жалпы кідіріс емес.",
+  ],
+  rpcOff: [
+    "Discord RPC: off",
+    "Discord RPC: выключен",
+    "Discord RPC: desactivado",
+    "Discord RPC: өшірулі",
+  ],
+  rpcWaiting: [
+    "Discord RPC: waiting for Discord",
+    "Discord RPC: жду подключения к Discord",
+    "Discord RPC: esperando a Discord",
+    "Discord RPC: қосылым күтілуде",
+  ],
+  rpcConnected: [
+    "Discord RPC: connected",
+    "Discord RPC: подключён",
+    "Discord RPC: conectado",
+    "Discord RPC: қосылды",
+  ],
+  relink: [
+    "Locate a moved .pth file",
+    "Указать новый путь к .pth",
+    "Buscar el archivo .pth movido",
+    "Жылжытылған .pth файлын табу",
+  ],
+  duplicate: [
+    "Another voice already uses this file.",
+    "Этот файл уже привязан к другому голосу.",
+    "Otra voz ya usa este archivo.",
+    "Бұл файл басқа дауысқа тіркелген.",
+  ],
+  shortcuts: [
+    "Ctrl+F searches voices. Esc clears the search. Ctrl+Enter starts or stops audio outside text fields.",
+    "Ctrl+F откроет поиск по голосам, Esc очистит его. Вне полей ввода Ctrl+Enter включит или остановит звук.",
+    "Ctrl+F busca voces. Esc borra la búsqueda. Fuera de los campos, Ctrl+Enter activa o detiene el audio.",
+    "Ctrl+F дауысты іздейді. Esc іздеу жолын тазартады. Енгізу өрісінен тыс Ctrl+Enter дыбысты қосады не тоқтатады.",
+  ],
   sounds: [
     "Button sounds",
     "Звуки кнопок",
@@ -32,9 +197,9 @@ const rows = {
   ],
   direct: [
     "Your microphone, without conversion.",
-    "Звук с микрофона без обработки голоса.",
+    "Звук с микрофона без модели RVC.",
     "Tu micrófono sin conversión de voz.",
-    "Микрофонның өзгертілмеген дыбысы.",
+    "Микрофон дыбысы RVC моделінсіз беріледі.",
   ],
   starred: ["Favorites", "Избранное", "Favoritos", "Таңдаулылар"],
   noResults: [

@@ -82,6 +82,7 @@ class Converter:
             from retrieval import Retrieval
 
             self.index = Retrieval(p["index"], 768 if self.version == "v2" else 256)
+        self.pitch_settings = p
         self.shift = 2 ** (p["pitch"] / 12)
         self.gain = p["gain"] / 100
 
@@ -89,7 +90,7 @@ class Converter:
         return torch.as_tensor(x, device=self.device)
 
     def convert(self, x):
-        import parselmouth
+        from audio_controls import pitch_track
 
         n = len(x) // 160
         with torch.inference_mode():
@@ -109,12 +110,8 @@ class Converter:
             ).transpose(1, 2)
             args = [phone, self.tensor([n])]
             if self.f0:
-                track = parselmouth.Sound(x, 16000).to_pitch_ac(
-                    time_step=0.01, pitch_floor=50, pitch_ceiling=1100
-                )
-                hz = np.zeros(n, np.float32)
-                t = np.rint(track.xs() * 100).astype(int)
-                hz[t[t < n]] = track.selected_array["frequency"][t < n] * self.shift
+                hz = pitch_track(x, self.pitch_settings) * self.shift
+                # RVC bins use the fixed training scale, not the detector limits.
                 low, high = np.log1p(np.array([50, 1100]) / 700)
                 bins = 1 + 254 * (np.log1p(hz / 700) - low) / (high - low)
                 args.extend(
@@ -131,6 +128,9 @@ class Converter:
 
 def live(p):
     from scipy.signal import resample_poly
+    from audio_controls import AudioControls, controls, overlap_ramp
+
+    p = {**p, **controls(p)}
 
     direct = not p.get("model")
     if not (
@@ -189,9 +189,10 @@ def live(p):
         data[: min(frames, len(pending))] = pending[:frames, None]
         pending = pending[frames:]
 
-    overlap = rates[1] // 50
+    filters = AudioControls(p, *rates)
+    ramp = overlap_ramp(rates[1], p["crossfade"])
+    overlap = len(ramp)
     tail = np.zeros(overlap)
-    ramp = np.linspace(0, 1, overlap)
     with (
         sd.OutputStream(
             device=out,
@@ -216,9 +217,10 @@ def live(p):
         while speaker.active:
             raw = incoming.get(timeout=3)
             start = time.perf_counter()
+            raw = filters.capture(raw)
             if direct:
                 audio = resample_poly(raw, rates[1], rates[0])
-                put(outgoing, np.clip(audio * (p["gain"] / 100), -1, 1))
+                put(outgoing, filters.playback(audio * (p["gain"] / 100)))
                 if start - last_update > 0.05:
                     emit(level=min(1, float(np.sqrt(np.mean(raw**2))) * 10))
                     last_update = start
@@ -252,7 +254,7 @@ def live(p):
                 audio = segment[offset : offset + length].copy()
             audio[:overlap] = tail * (1 - ramp) + audio[:overlap] * ramp
             tail = audio[-overlap:]
-            put(outgoing, audio[:-overlap].astype("float32"))
+            put(outgoing, filters.playback(audio[:-overlap]))
             emit(
                 level=min(1, volume * 10),
                 ms=round((time.perf_counter() - start) * 1000),

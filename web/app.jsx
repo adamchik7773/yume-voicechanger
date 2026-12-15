@@ -15,25 +15,22 @@ import {
   Headphones,
   Heart,
   Mic,
-  Music2,
   Pencil,
   Plus,
   Power,
   RefreshCw,
-  RotateCcw,
   Search,
-  SlidersHorizontal,
   Square,
   Trash2,
   X,
   LoaderCircle,
   AlertCircle,
   FolderOpen,
-  ArrowUpRight,
   Volume2,
-  Timer,
 } from "lucide-react";
-import { Mark, Muse } from "./art";
+import { base, blank, file, findVoice, restore } from "./profiles";
+import { Presets, InputControls, VoiceControls } from "./controls";
+import { Mark, Muse, SantaHat } from "./art";
 import { languages, translate } from "./i18n";
 import "@fontsource-variable/manrope/wght.css";
 import "@fontsource-variable/inter/wght.css";
@@ -41,17 +38,6 @@ import "./style.css";
 
 const post = (op, data = {}) =>
   window.ipc?.postMessage(JSON.stringify({ ...data, op }));
-const base = { pitch: 0, gain: 100, mix: 40, block: 320 };
-const blank = {
-  sound: true,
-  rpc: true,
-  lang: 1,
-  voices: [],
-  sel: -1,
-  direct: { ...base, block: 40 },
-};
-const file = (path) => path?.split(/[\\/]/).pop();
-
 function IconButton({ title, children, ...rest }) {
   return (
     <button
@@ -131,43 +117,6 @@ function Menu({ value, items, onChange, disabled, placeholder, id, children }) {
     </div>
   );
 }
-function Slider({
-  id,
-  label,
-  value,
-  min,
-  max,
-  step = 1,
-  unit,
-  disabled,
-  change,
-  children,
-}) {
-  const pos = ((value - min) / (max - min)) * 100;
-  return (
-    <label className="slider">
-      <span>
-        {children}
-        {label}
-      </span>
-      <input
-        id={id}
-        type="range"
-        min={min}
-        max={max}
-        step={step}
-        disabled={disabled}
-        style={{ "--pos": pos + "%" }}
-        value={value}
-        onChange={(e) => change(+e.target.value)}
-      />
-      <output>
-        {id === "pitch" && value > 0 ? "+" : ""}
-        {value} {unit}
-      </output>
-    </label>
-  );
-}
 function Dialog({ close, title, children }) {
   const ref = useRef(null);
   useEffect(() => {
@@ -228,7 +177,14 @@ function App() {
   const [draft, setDraft] = useState(null),
     [query, setQuery] = useState(""),
     [onlyFav, fav] = useState(false);
+  const [rpcStatus, setRpcStatus] = useState("waiting");
+  const search = useRef(null);
+  const power = useRef(null);
+  const avatarTicket = useRef(0);
   const t = (k) => translate(p.lang, k);
+  const rpcLabel = !p.rpc
+    ? t("rpcOff")
+    : t(rpcStatus === "connected" ? "rpcConnected" : "rpcWaiting");
   const direct = p.sel < 0,
     v = direct ? { ...p.direct, name: t("dry") } : p.voices[p.sel];
   const busy = state !== "idle",
@@ -249,7 +205,11 @@ function App() {
     setDraft(v);
     setModal("edit");
   };
-  const close = () => setModal("");
+  const close = () => {
+    avatarTicket.current++;
+    setDraft(null);
+    setModal("");
+  };
   const select = (sel) => {
     patch({ sel });
     setError("");
@@ -284,20 +244,9 @@ function App() {
 
   useLayoutEffect(() => {
     window.receive = (d) => {
+      if (d.rpcStatus) setRpcStatus(d.rpcStatus);
       if ("prefs" in d) {
-        const prev = d.prefs;
-        if (prev && Array.isArray(prev.voices)) {
-          const voices = prev.voices
-            .filter((x) => x?.model && x.name)
-            .map((o) => ({ ...base, ...o }));
-          setP({
-            ...blank,
-            ...prev,
-            voices,
-            lang: languages[prev.lang] ? prev.lang : 1,
-            sel: voices[prev.sel] ? prev.sel : -1,
-          });
-        }
+        setP(restore(d.prefs, languages.length));
         setLoaded(true);
         refresh();
       }
@@ -305,8 +254,8 @@ function App() {
         setDevices(d.devices);
         scan(false);
       }
-      if (d.pick === "model") {
-        const index = p.voices.findIndex((x) => x.model === d.value);
+      if (d.pick === "model" && !modal && !busy) {
+        const index = findVoice(p.voices, d.value);
         if (index !== -1) select(index);
         else {
           const item = { ...base, model: d.value, name: d.name || "RVC" };
@@ -319,9 +268,16 @@ function App() {
         setError("");
       }
       if (d.pick === "indexNow") change({ index: d.value });
-      if (d.pick === "avatar") {
+      if (d.pick === "relink" && modal === "edit") {
+        const other = findVoice(p.voices, d.value);
+        if (other !== -1 && other !== p.sel) alert(t("duplicate"));
+        else setDraft((old) => ({ ...old, model: d.value }));
+      }
+      if (d.pick === "avatar" && modal === "edit") {
+        const ticket = ++avatarTicket.current;
         const image = new Image();
         image.onload = () => {
+          if (ticket !== avatarTicket.current) return;
           const c = document.createElement("canvas"),
             n = Math.min(image.width, image.height);
           c.width = c.height = Math.min(n, 640);
@@ -339,7 +295,9 @@ function App() {
           const avatar = c.toDataURL("image/webp", 0.92);
           setDraft((old) => ({ ...old, avatar }));
         };
-        image.onerror = () => alert("PNG / JPG / WebP");
+        image.onerror = () => {
+          if (ticket === avatarTicket.current) alert("PNG / JPG / WebP");
+        };
         image.src = d.value;
       }
       if (d.pick === "index") setDraft((old) => ({ ...old, index: d.value }));
@@ -389,6 +347,20 @@ function App() {
     if (loaded)
       post("presence", { enabled: p.rpc, live: state === "live", direct });
   }, [p.rpc, state, loaded, direct]);
+  useEffect(() => {
+    const shortcut = (e) => {
+      if (modal || e.repeat || !e.ctrlKey || e.altKey || e.shiftKey) return;
+      if (e.code === "KeyF") {
+        e.preventDefault();
+        search.current?.select();
+      } else if (e.key === "Enter" && e.target.tagName !== "INPUT") {
+        e.preventDefault();
+        power.current?.click();
+      }
+    };
+    window.addEventListener("keydown", shortcut);
+    return () => window.removeEventListener("keydown", shortcut);
+  }, [modal]);
   const drag = (e) => {
     if (e.button === 0 && !e.target.closest("button,.menu")) post("drag");
   };
@@ -443,7 +415,10 @@ function App() {
       ))}
       <aside>
         <div className="brand" onMouseDown={drag}>
-          <Mark />
+          <span className="brandIcon">
+            <Mark />
+            <SantaHat />
+          </span>
           yume
         </div>
         <div className="row libtitle">
@@ -462,6 +437,15 @@ function App() {
         <label className="search">
           <Search size={17} />
           <input
+            ref={search}
+            aria-keyshortcuts="Control+F"
+            title={t("search") + " (Ctrl+F)"}
+            onKeyDown={(e) => {
+              if (e.key === "Escape") {
+                setQuery("");
+                e.target.blur();
+              }
+            }}
             value={query}
             placeholder={t("search")}
             onChange={(e) => setQuery(e.target.value)}
@@ -568,6 +552,9 @@ function App() {
                 </div>
               )}
               <button
+                ref={power}
+                aria-keyshortcuts="Control+Enter"
+                title={t(busy ? "stop" : "start") + " (Ctrl+Enter)"}
                 className="primary switch"
                 onClick={start}
                 disabled={!busy && (!input || !output || scanning)}
@@ -598,6 +585,7 @@ function App() {
               )}
             </div>
           </section>
+          <Presets voice={v} busy={busy} change={change} t={t} />
           <div className="columns">
             <section className="audio">
               <div className="row heading">
@@ -630,90 +618,17 @@ function App() {
                   </Menu>
                 </div>
               ))}
+              <InputControls voice={v} busy={busy} change={change} t={t} />
             </section>
-            <section className="controls">
-              <div className="row heading">
-                <h2>{t("controls")}</h2>
-                <IconButton
-                  title={t("reset")}
-                  disabled={busy}
-                  onClick={() =>
-                    change({ ...base, block: direct ? 40 : base.block })
-                  }
-                >
-                  <RotateCcw />
-                </IconButton>
-              </div>
-              <Slider
-                id="gain"
-                label={t("gain")}
-                value={v.gain}
-                min={0}
-                max={200}
-                unit="%"
-                disabled={busy}
-                change={(gain) => change({ gain })}
-              >
-                <Volume2 />
-              </Slider>
-              {!direct && (
-                <Slider
-                  id="pitch"
-                  label={t("pitch")}
-                  value={v.pitch}
-                  min={-24}
-                  max={24}
-                  unit={t("semis")}
-                  disabled={busy || stats.f0 === false}
-                  change={(pitch) => change({ pitch })}
-                >
-                  <Music2 />
-                </Slider>
-              )}
-              {!direct && v.index && (
-                <Slider
-                  id="mix"
-                  label={t("mix")}
-                  value={v.mix}
-                  min={0}
-                  max={100}
-                  unit="%"
-                  disabled={busy}
-                  change={(mix) => change({ mix })}
-                >
-                  <SlidersHorizontal />
-                </Slider>
-              )}
-              <Slider
-                id="block"
-                label={t("block")}
-                value={v.block}
-                min={direct ? 20 : 120}
-                max={direct ? 160 : 800}
-                step={direct ? 20 : 40}
-                unit={t("ms")}
-                disabled={busy}
-                change={(block) => change({ block })}
-              >
-                <Timer />
-              </Slider>
-              {!direct && !v.index && (
-                <button
-                  className="attach"
-                  disabled={busy}
-                  onClick={() => post("indexNow")}
-                >
-                  <FilePlus2 size={16} />
-                  {t("index")}
-                </button>
-              )}
-              {direct && (
-                <button className="guide" onClick={() => setModal("help")}>
-                  {t("help")}
-                  <ArrowUpRight size={16} />
-                </button>
-              )}
-            </section>
+            <VoiceControls
+              key={v.model || "dry"}
+              voice={v}
+              busy={busy}
+              change={change}
+              t={t}
+              attach={() => post("indexNow")}
+              help={() => setModal("help")}
+            />
           </div>
         </div>
         <footer>
@@ -732,9 +647,14 @@ function App() {
           <button
             className="rpc"
             aria-pressed={p.rpc}
-            title="Discord Rich Presence"
-            onClick={() => patch({ rpc: !p.rpc })}
+            title={rpcLabel}
+            aria-label={rpcLabel}
+            onClick={() => {
+              setRpcStatus("waiting");
+              patch({ rpc: !p.rpc });
+            }}
           >
+            <i aria-hidden="true" className={p.rpc ? rpcStatus : "off"} />
             Discord RPC <span className="toggle" />
           </button>
           <div className="meter" aria-label={t("input")}>
@@ -758,6 +678,7 @@ function App() {
         <Dialog close={close} title={t("help")}>
           <p>{t("guide")}</p>
           <p>{t("tip")}</p>
+          <p>{t("shortcuts")}</p>
         </Dialog>
       )}
       {modal === "confirm" && (
@@ -794,8 +715,16 @@ function App() {
             </label>
           </div>
           <div className="line">
-            <FolderOpen size={18} />
-            <span title={draft.model}>{file(draft.model)}</span>
+            <button
+              className="attach relink"
+              title={t("relink")}
+              aria-label={t("relink")}
+              onClick={() => post("relink")}
+            >
+              <FolderOpen size={18} />
+              <span title={draft.model}>{file(draft.model)}</span>
+              <RefreshCw size={15} />
+            </button>
           </div>
           <div className="line">
             <button className="attach" onClick={() => post("index")}>
@@ -823,6 +752,10 @@ function App() {
               className="primary"
               disabled={!draft.name.trim()}
               onClick={() => {
+                if (draft.model !== v.model) {
+                  setStats({});
+                  setError("");
+                }
                 change({ ...draft, name: draft.name.trim() });
                 close();
               }}

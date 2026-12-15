@@ -1062,3 +1062,245 @@ header {
     font-size: 17px;
   }
 }
+.brandIcon {
+  position: relative;
+  display: flex;
+  pointer-events: none;
+}
+.brandIcon .santaHat {
+  position: absolute;
+  width: 35px;
+  left: -8px;
+  top: -6px;
+  margin: 0;
+  filter: drop-shadow(0 1px 1px #3619231a);
+}
+.relink {
+  max-width: 100%;
+}
+.relink:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.rpc i {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #b7b7bd;
+}
+.rpc .waiting {
+  background: #c58925;
+}
+.rpc .connected {
+  background: #23885c;
+}
+@media (max-width: 1120px) {
+  .meter i:nth-child(even) {
+    display: none;
+  }
+}
+
+/* The preset strip changes the signal chain, never the active voice or routing. */
+.presets {
+  display: flex;
+  align-items: center;
+  gap: clamp(5px, .75vw, 14px);
+  flex-shrink: 0;
+  padding: clamp(10px, 1.65vh, 18px) 0;
+  border-bottom: 1px solid var(--rule);
+}
+.presetTitle,
+.preset {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 34px;
+  font-size: 13px;
+  white-space: nowrap;
+}
+.presetTitle {
+  font-weight: 650;
+  margin-right: auto;
+}
+.preset {
+  color: #4a4b50;
+  border: 1px solid #e6e6e8;
+  border-radius: 30px;
+  padding: 0 clamp(10px, 1.3vw, 22px);
+}
+.preset:hover:not(:disabled) {
+  border-color: var(--ink);
+  color: var(--ink);
+}
+.preset[aria-pressed="true"],
+.preset[aria-pressed="true"]:hover {
+  background: var(--ink);
+  color: white;
+  border-color: var(--ink);
+}
+.presets .icon {
+  margin-left: auto;
+}
+.illustration {
+  grid-template-rows: minmax(0, 1fr);
+}
+.illustration .muse {
+  height: 96%;
+}
+.illustration .bigPicture {
+  max-width: 90%;
+}
+.controlTabs {
+  display: flex;
+  align-items: stretch;
+  height: 37px;
+  background: #f2f2f4;
+  padding: 3px;
+  border-radius: 12px;
+  margin-bottom: 11px;
+}
+.controlTabs button {
+  flex: 1 1 auto;
+  color: #606065;
+  font-weight: 560;
+  font-size: 13px;
+  border-radius: 9px;
+  padding: 0 10px;
+}
+.controlTabs button:hover {
+  color: var(--ink);
+}
+.controlTabs button[aria-pressed="true"] {
+  background: white;
+  color: var(--ink);
+  box-shadow: 0 1px 5px #00000014, 0 0 0 1px #00000006;
+}
+.paramPanel {
+  animation: appear .18s var(--ease);
+}
+.paramNote {
+  display: flex;
+  gap: 7px;
+  align-items: flex-start;
+  font-size: 12px;
+  line-height: 1.45;
+  margin-top: 8px;
+  min-height: 2.9em;
+}
+.paramNote svg {
+  margin-top: 2px;
+}
+.inputControls {
+  border-top: 1px solid var(--rule);
+  margin-top: 16px;
+  padding-top: 8px;
+}
+.slider:has(input:disabled) {
+  opacity: .63;
+}
+.slider output {
+  color: #39393e;
+  white-space: nowrap;
+}
+.audio .slider,
+.controls .slider {
+  min-height: clamp(34px, 4.8vh, 47px);
+  grid-template-columns: minmax(110px, 41%) minmax(48px, 1fr) 56px;
+  gap: 8px;
+}
+.columns {
+  flex: 0 0 auto;
+  padding: clamp(17px, 2.7vh, 38px) 0;
+}
+.columns .heading {
+  height: 37px;
+  margin-bottom: 11px;
+}
+.device {
+  margin-bottom: 12px;
+}
+.device .menu {
+  margin-top: 5px;
+}
+.device .select {
+  height: 41px;
+}
+.hero {
+  min-height: 204px;
+}
+.hero h1 {
+  font-size: clamp(38px, 4.7vw, 76px);
+  margin: 8px 0 6px;
+}
+.hero .switch {
+  height: 44px;
+  margin-top: 17px;
+}
+@media (max-width: 1080px) {
+  .preset, .presetTitle {
+    font-size: 12px;
+    gap: 5px;
+  }
+  .preset {
+    padding-inline: 9px;
+  }
+  .controlTabs button {
+    font-size: 12px;
+    padding-inline: 6px;
+  }
+  .columns {
+    gap: 24px;
+  }
+  .audio .slider, .controls .slider {
+    grid-template-columns: minmax(94px, 42%) 1fr 50px;
+    gap: 6px;
+    font-size: 12px;
+  }
+  .slider output,
+  .paramNote {
+    font-size: 11.5px;
+  }
+}
+@media (max-height: 760px) {
+  .hero {
+    min-height: 184px;
+  }
+  .hero h1 {
+    font-size: min(4.5vw, 49px);
+    margin: 4px 0 2px;
+  }
+  .hero .switch {
+    height: 39px;
+    margin-top: 12px;
+    min-width: 156px;
+    border-radius: 12px;
+    font-size: 14px;
+  }
+  .columns {
+    padding: 14px 0 10px;
+  }
+  .device .select {
+    height: 36px;
+  }
+  .device {
+    margin-bottom: 10px;
+  }
+  .inputControls {
+    padding-top: 5px;
+    margin-top: 11px;
+  }
+  .columns .heading,
+  .controlTabs {
+    height: 34px;
+    margin-bottom: 7px;
+  }
+  .audio .slider, .controls .slider {
+    min-height: 33px;
+  }
+  .presets {
+    padding: 8px 0;
+  }
+  .preset, .presetTitle {
+    min-height: 31px;
+  }
+}

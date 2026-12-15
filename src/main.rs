@@ -20,7 +20,7 @@ use wry::{DragDropEvent, WebViewBuilder};
 
 fn pick(kind: &str, path: Option<PathBuf>) -> Option<Value> {
     let ext: &[&str] = match kind {
-        "model" => &["pth"],
+        "model" | "relink" => &["pth"],
         "index" | "indexNow" => &["index"],
         _ => &["png", "jpg", "jpeg", "webp"],
     };
@@ -105,7 +105,10 @@ fn main() {
         .build(&win)
         .unwrap();
     let proxy = el.create_proxy();
-    let rpc = presence::start();
+    let rpc_events = el.create_proxy();
+    let rpc = presence::start(move |status| {
+        let _ = rpc_events.send_event(json!({"op":"rpcStatus","status":status}));
+    });
     let mut child = None;
     let mut generation = 0u64;
     let mut closing = None;
@@ -161,6 +164,7 @@ fn main() {
             "presence" => {
                 let _ = rpc.send(presence::mode(&op));
             }
+            "rpcStatus" => send(json!({"rpcStatus":op["status"]})),
             "load" => send(
                 json!({"prefs":fs::read(&prefs).ok().and_then(|b|serde_json::from_slice::<Value>(&b).ok())}),
             ),
@@ -177,7 +181,7 @@ fn main() {
                     send(data)
                 }
             }
-            kind @ ("model" | "index" | "indexNow" | "avatar") => {
+            kind @ ("model" | "relink" | "index" | "indexNow" | "avatar") => {
                 if let Some(data) = pick(kind, None) {
                     send(data)
                 }

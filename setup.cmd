@@ -7,8 +7,12 @@ if errorlevel 1 (
   pause
   exit /b 1
 )
-if not exist ".venv\Scripts\python.exe" uv venv --python 3.11 .venv
-if errorlevel 1 goto failed
+if not exist ".venv\Scripts\python.exe" (
+  uv venv --python 3.11 .venv
+  if errorlevel 1 goto failed
+)
+echo Preparing audio dependencies and verifying cached files...
+echo For a single transfer at a time, run setup.cmd --jobs 1.
 .venv\Scripts\python.exe setup_engine.py %*
 if errorlevel 1 goto failed
 echo Yume is ready.
